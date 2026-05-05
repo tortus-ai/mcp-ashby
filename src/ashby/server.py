@@ -424,7 +424,12 @@ async def handle_call_tool(name: str, arguments: dict[str, Any]) -> list[types.T
 
 async def run():
     """Run the MCP server."""
-    await mcp.server.stdio.run_async(server)
+    async with mcp.server.stdio.stdio_server() as (read_stream, write_stream):
+        await server.run(
+            read_stream,
+            write_stream,
+            server.create_initialization_options(),
+        )
 
 if __name__ == "__main__":
     asyncio.run(run()) 
