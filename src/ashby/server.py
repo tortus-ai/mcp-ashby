@@ -131,17 +131,33 @@ async def handle_list_tools() -> list[types.Tool]:
         
         # Job Management Tools
         types.Tool(
+            name="list_departments",
+            description="List all departments/teams in Ashby. Use this to look up teamId values before calling create_job.",
+            inputSchema={"type": "object", "properties": {}}
+        ),
+        types.Tool(
+            name="list_locations",
+            description="List all locations in Ashby. Use this to look up locationId values before calling create_job.",
+            inputSchema={"type": "object", "properties": {}}
+        ),
+        types.Tool(
             name="create_job",
-            description="Creates a new job posting",
+            description=(
+                "Creates a new job in Ashby. "
+                "Requires teamId (department UUID) and locationId (UUID) — call list_departments and list_locations first to get these IDs. "
+                "Optional: defaultInterviewPlanId, jobTemplateId, brandId."
+            ),
             inputSchema={
                 "type": "object",
                 "properties": {
                     "title": {"type": "string", "description": "Job title"},
-                    "description": {"type": "string", "description": "Job description"},
-                    "department": {"type": "string", "description": "Department name"},
-                    "location": {"type": "string", "description": "Job location"}
+                    "teamId": {"type": "string", "description": "Department/team UUID (get from list_departments)"},
+                    "locationId": {"type": "string", "description": "Location UUID (get from list_locations)"},
+                    "defaultInterviewPlanId": {"type": "string", "description": "Interview plan UUID (optional)"},
+                    "jobTemplateId": {"type": "string", "description": "Active job template UUID (optional)"},
+                    "brandId": {"type": "string", "description": "Brand UUID (optional)"}
                 },
-                "required": ["title", "description"]
+                "required": ["title", "teamId", "locationId"]
             }
         ),
         types.Tool(
@@ -314,7 +330,15 @@ async def handle_list_tools() -> list[types.Tool]:
 async def handle_call_tool(name: str, arguments: dict[str, Any]) -> list[types.TextContent]:
     """Handle tool calls by routing to appropriate Ashby API endpoints."""
     try:
-        if name == "create_candidate":
+        if name == "list_departments":
+            response = ashby_client._make_request("/department.list", method="POST", data={})
+            return [types.TextContent(type="text", text=f"Departments: {json.dumps(response, indent=2)}")]
+
+        elif name == "list_locations":
+            response = ashby_client._make_request("/location.list", method="POST", data={})
+            return [types.TextContent(type="text", text=f"Locations: {json.dumps(response, indent=2)}")]
+
+        elif name == "create_candidate":
             response = ashby_client._make_request(
                 "/candidate.create",
                 method="POST",
@@ -339,11 +363,15 @@ async def handle_call_tool(name: str, arguments: dict[str, Any]) -> list[types.T
             return [types.TextContent(type="text", text=f"Candidate list: {json.dumps(response, indent=2)}")]
             
         elif name == "create_job":
-            response = ashby_client._make_request(
-                "/job.create",
-                method="POST",
-                data=arguments
-            )
+            payload = {
+                "title": arguments["title"],
+                "teamId": arguments["teamId"],
+                "locationId": arguments["locationId"],
+            }
+            for optional in ("defaultInterviewPlanId", "jobTemplateId", "brandId"):
+                if optional in arguments:
+                    payload[optional] = arguments[optional]
+            response = ashby_client._make_request("/job.create", method="POST", data=payload)
             return [types.TextContent(type="text", text=f"Created job: {json.dumps(response, indent=2)}")]
             
         elif name == "search_jobs":
