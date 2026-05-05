@@ -161,6 +161,25 @@ async def handle_list_tools() -> list[types.Tool]:
             }
         ),
         types.Tool(
+            name="update_job",
+            description=(
+                "Updates an existing job in Ashby. "
+                "Only fields explicitly provided are changed — omitted fields are left as-is. "
+                "Use list_departments / list_locations to resolve names to UUIDs for teamId / locationId."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "jobId": {"type": "string", "description": "UUID of the job to update"},
+                    "title": {"type": "string", "description": "New job title (optional)"},
+                    "teamId": {"type": "string", "description": "New department/team UUID (optional, get from list_departments)"},
+                    "locationId": {"type": "string", "description": "New location UUID (optional, get from list_locations)"},
+                    "defaultInterviewPlanId": {"type": "string", "description": "New default interview plan UUID (optional)"},
+                },
+                "required": ["jobId"]
+            }
+        ),
+        types.Tool(
             name="search_jobs",
             description="Search for jobs by title and filters",
             inputSchema={
@@ -373,7 +392,15 @@ async def handle_call_tool(name: str, arguments: dict[str, Any]) -> list[types.T
                     payload[optional] = arguments[optional]
             response = ashby_client._make_request("/job.create", method="POST", data=payload)
             return [types.TextContent(type="text", text=f"Created job: {json.dumps(response, indent=2)}")]
-            
+
+        elif name == "update_job":
+            payload = {"jobId": arguments["jobId"]}
+            for field in ("title", "teamId", "locationId", "defaultInterviewPlanId"):
+                if field in arguments:
+                    payload[field] = arguments[field]
+            response = ashby_client._make_request("/job.update", method="POST", data=payload)
+            return [types.TextContent(type="text", text=f"Updated job: {json.dumps(response, indent=2)}")]
+
         elif name == "search_jobs":
             response = ashby_client._make_request(
                 "/job.search",
